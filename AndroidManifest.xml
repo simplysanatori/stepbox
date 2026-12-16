@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.sana.stepbox" android:versionCode="3" android:versionName="0.01">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <!-- the updater: GitHub's latest release, and Android's installer -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <application android:label="Stepbox" android:icon="@mipmap/ic_launcher" android:theme="@style/Stepbox" android:extractNativeLibs="false" android:appCategory="audio" android:allowBackup="true" android:enableOnBackInvokedCallback="true">
+        <!-- fullUser: any of the four rotations, following the rotation lock. configChanges keeps the
+             activity (and the sound) alive through a rotation, dark mode or a text size change. -->
+        <activity android:name=".Main" android:exported="true" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|fontScale" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
