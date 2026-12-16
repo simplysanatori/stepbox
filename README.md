@@ -2,7 +2,7 @@
 
 A small groovebox for Android, inspired by the OP-Z. Not affiliated with Teenage Engineering.
 
-<img src="docs/portrait.png" alt="Stepbox in portrait with labels: transport, Songs, Settings, patterns, effects, tracks, steps, sliders, keys" width="320">
+<img src="docs/portrait.png" alt="Stepbox in portrait with labels: transport, Songs, Settings, patterns, effects, tracks, steps, sliders, keys" width="420">
 
 ## Features
 
@@ -14,7 +14,7 @@ A small groovebox for Android, inspired by the OP-Z. Not affiliated with Teenage
 - Recordings, as M4A or WAV
 - Portrait and landscape
 
-<img src="docs/landscape.png" alt="Stepbox in landscape with the same labels" width="600">
+<img src="docs/landscape.png" alt="Stepbox in landscape with the same labels" width="700">
 
 ## Requirements
 
