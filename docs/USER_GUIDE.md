@@ -8,8 +8,10 @@ The first time you open Stepbox, the starter beat plays straight away. Press **S
 
 ## Tracks
 
-KICK, SNARE, HAT and PERC are drums. BASS, LEAD, ARP and CHORD play notes.
+KICK, SNARE, CLAP, PERC, HAT, OPEN, RIDE and CRASH are drums. BASS, LEAD, ARP and CHORD play notes.
 
+- OPEN is the open hat. HAT cuts it off.
+- BASS has two sounds, SYNTH and BARI, a baritone sax. With BASS selected, tap it again to switch.
 - ARP plays the root, third, fifth and octave of its note, two notes per step.
 - CHORD plays a triad and holds it until the next chord on that track.
 - The selected track is the one the steps, sliders, **MUTE**, **CLEAR** and keys work on. Stepbox remembers it.
@@ -23,14 +25,17 @@ KICK, SNARE, HAT and PERC are drums. BASS, LEAD, ARP and CHORD play notes.
 
 ## Patterns
 
-- **A** to **D** switch pattern. The new one starts on the next step, and the loop keeps its place.
-- A dot on a letter means that pattern has something in it.
-- **COPY**, then a letter: copies the pattern you're on over that one. Press **COPY** again to cancel.
+- **A** to **H** switch pattern. The new one starts on the next step, and the loop keeps its place.
+- Four letters show at a time. Swipe them for **E** to **H**, and back. The bars underneath show which half you're on.
+- A dot on a letter means that pattern has something in it. A dot on a bar means the half you can't see does.
+- **CHAIN** plays from A to the last pattern with steps in it, then starts over. Empty patterns in between play as silent bars. **PLAY** starts at A.
+- Tap a letter while chained to jump there; the chain goes on from it. Turn **CHAIN** off to stay on one pattern.
+- **COPY**, then a letter: copies the pattern you're on over that one. You can swipe to the other half first. Press **COPY** again to cancel.
 - Patterns are shared by all tracks. Mute and the sliders are per track, not per pattern.
 
 ## REC
 
-**REC** writes notes into the pattern. Turn it on and press **PLAY**. Keys you press go into the selected track on the nearest step. A note played just before a step goes on that step and isn't played twice. One REC pass is one undo.
+**REC** writes notes into the pattern. Turn it on and press **PLAY**. Keys you press go into the selected track on the nearest step. A note played just before a step goes on that step and isn't played twice. One REC pass is one undo. With **CHAIN** on, notes go into whichever pattern is playing.
 
 To save the sound itself as a file, use **Make a recording** on the Songs page (see Recordings below).
 
@@ -63,7 +68,7 @@ The gear opens **Settings**. The loop keeps playing. Opening it lets go of held 
 - **Automatic updates**: on by default. Stepbox checks GitHub for a new version when you open it. Off means it only checks when you tap **Check now**.
 - **Check now**: checks for an update straight away and shows your version.
 - **Load starter pattern**: replaces every track in the pattern you're on with the starter beat. **UNDO** brings yours back.
-- **Reset sounds**: tone, decay and level on all 8 tracks go back to their defaults. This can't be undone.
+- **Reset sounds**: tone, decay and level on all 12 tracks go back to their defaults. This can't be undone.
 - **How to play**: a short help page.
 - **About**: version, Ko-fi and source code links.
 
@@ -73,7 +78,7 @@ Both song rows ask first.
 
 **SONGS** opens the Songs page. The loop keeps playing; Back returns to the pad.
 
-- **Save this song**: asks for a name and saves patterns A to D, tempo, swing, sounds and mutes. Saving with a name that's already used asks before replacing it.
+- **Save this song**: asks for a name and saves patterns A to H, tempo, swing, sounds, mutes, CHAIN and the BASS sound. Saving with a name that's already used asks before replacing it.
 - Tap a saved song to open it. If the song on screen has changes that aren't saved, Stepbox offers to save it first. Opening stops the loop and clears UNDO.
 - The ⋮ button on a song renames or deletes it.
 
@@ -108,7 +113,7 @@ Stepbox contacts GitHub (api.github.com and its download servers) for updates on
 
 ## Saving
 
-The song on screen saves when you leave the app: all four patterns, tempo, swing, sliders, mute, the selected track and pattern. Settings save straight away.
+The song on screen saves when you leave the app: all eight patterns, tempo, swing, sliders, mute, CHAIN, the BASS sound, the selected track and pattern. Settings save straight away.
 
 ## Troubleshooting
 

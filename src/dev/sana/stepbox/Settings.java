@@ -81,14 +81,15 @@ final class Settings {
 
         c.addView(header("Song"));
         g = group();
-        g.addView(row("Load starter pattern", "Replaces the pattern you're on with the starter beat", false, v -> confirm(
-                "Load starter pattern?",
-                "This replaces every track in pattern " + (char) ('A' + Engine.getPattern())
-                        + " with the starter beat. UNDO brings it back.",
-                "Load", Engine::loadStarter)));
+        g.addView(row("Load starter pattern", "Replaces the pattern you're on with the starter beat", false, v -> {
+            final int p = Engine.getPattern();  // a chain may move on while the question is open
+            confirm("Load starter pattern?",
+                    "This replaces every track in pattern " + (char) ('A' + p) + " with the starter beat. UNDO brings it back.",
+                    "Load", () -> Engine.loadStarter(p));
+        }));
         g.addView(row("Reset sounds", "Tone, decay and level back to their defaults", false, v -> confirm(
                 "Reset sounds?",
-                "This sets tone, decay and level on all 8 tracks back to their defaults. It can't be undone.",
+                "This sets tone, decay and level on all 12 tracks back to their defaults. It can't be undone.",
                 "Reset", Engine::resetSounds)));
         c.addView(g);
 
@@ -112,11 +113,13 @@ final class Settings {
                 {"Tap a step", "Pick a track, then tap a step to turn it on or off. It uses the last key you played on that track."},
                 {"Hold a step and press a key", "The step gets that note. Slide along the keys to try others."},
                 {"REC", "REC writes notes into the pattern. Turn it on and press PLAY: keys you play go into the selected track on the nearest step."},
-                {"Patterns and COPY", "A to D switch pattern on the next step. Press COPY, then a letter, to copy the pattern you're on there."},
+                {"Patterns and COPY", "Each pattern is one bar, A to H. A letter switches on the next step; swipe the letters for E to H. Press COPY, then a letter, to copy the pattern you're on there."},
+                {"CHAIN", "Plays from A to the last pattern with steps in it, then starts over. Turn it off to stay on one pattern."},
+                {"BASS", "Tap BASS again to switch between SYNTH and BARI, a baritone sax."},
                 {"Hold effects", "FILTER, REPEAT and CRUSH are on only while you hold them."},
                 {"UNDO", "Undoes step edits, CLEAR, COPY and REC passes."},
                 {"Sliders", "TEMPO and SWING always show their value. TONE, DECAY and LEVEL show theirs while you hold them."},
-                {"SONGS", "Save this song keeps patterns A to D, tempo, swing and sounds. Tap a saved song to open it; its ⋮ button renames or deletes it."},
+                {"SONGS", "Save this song keeps patterns A to H, tempo, swing and sounds. Tap a saved song to open it; its ⋮ button renames or deletes it."},
                 {"Recordings", "Make a recording, on the Songs page, records from PLAY to STOP. Files go to Music/Stepbox. Tap one to listen; ⋮ renames, shares or deletes it."},
                 {"Updates", "Stepbox checks GitHub for a new version when you open it, and asks before installing. Turn this off with Automatic updates."},
         };

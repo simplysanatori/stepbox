@@ -6,8 +6,9 @@ A small groovebox for Android, inspired by the OP-Z. Not affiliated with Teenage
 
 ## Features
 
-- 8 synth tracks: kick, snare, hat, perc, bass, lead, arp, chord
-- 16 steps, 4 patterns that switch on the next step
+- 8 drum tracks: kick, snare, clap, perc, hat, open hat, ride, crash
+- 4 note tracks: bass (synth or baritone sax), lead, arp, chord
+- 16 steps, 8 patterns, with CHAIN to play them in a row
 - REC writes what you play onto the nearest step
 - Hold effects: filter, repeat, crush
 - Saved songs
@@ -38,10 +39,12 @@ Stepbox checks GitHub for updates when you open it. Tap **Update** when one is r
 |---|---|
 | **PLAY** | Start or stop the loop |
 | Track buttons | Pick the track to edit and play |
+| **BASS** again | Switch between SYNTH and BARI |
 | Step | Tap to turn on or off |
 | Step + key | Hold a step, press a key: sets that step's note |
 | **REC** | Writes the keys you play into the pattern |
-| **A** to **D** | Switch pattern |
+| **A** to **H** | Switch pattern; swipe the letters for **E** to **H** |
+| **CHAIN** | Play **A** to the last pattern with steps, then start over |
 | **COPY**, then a letter | Copy this pattern over that one |
 | **FILTER**, **REPEAT**, **CRUSH** | On while you hold them |
 | **SONGS** | Saved songs and recordings |
@@ -53,7 +56,7 @@ All controls: [user guide](docs/USER_GUIDE.md).
 
 Both are on the **SONGS** page.
 
-- **Save this song** saves all four patterns, tempo, swing and sounds. Tap a song to open it.
+- **Save this song** saves all eight patterns, tempo, swing and sounds. Tap a song to open it.
 - **Make a recording** records from **PLAY** to **STOP**. Files go to Music/Stepbox.
 
 <img src="docs/songs.png" alt="The Songs page with two saved songs and one recording" width="320">

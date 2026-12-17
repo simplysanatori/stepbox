@@ -1,4 +1,4 @@
-// Stepbox engine: 8 synthesized tracks, 4 patterns of 16 steps, swing, punch-in effects.
+// Stepbox engine: 12 synthesized tracks, 8 patterns of 16 steps, chain, swing, punch-in effects.
 // Portable C++. The audio thread calls render(). The UI thread uses the atomics,
 // the note events and the edit functions marked "UI thread".
 #pragma once
@@ -10,11 +10,12 @@
 
 namespace sb {
 
-constexpr int kTracks = 8, kSteps = 16, kPatterns = 4, kParams = 3, kFx = 3, kKeys = 25;
+constexpr int kTracks = 12, kSteps = 16, kPatterns = 8, kParams = 3, kFx = 3, kKeys = 25;
 constexpr float kBpmMin = 60.f, kBpmMax = 200.f, kSwingMin = 50.f, kSwingMax = 75.f;
 enum Param { kTone, kDecay, kLevel };
 enum Fx { kFilter, kRepeat, kCrush };
-enum Track { kKick, kSnare, kHat, kPerc, kBass, kLead, kArp, kChord };
+// Saved songs store tracks in this order: add new ones at the end.
+enum Track { kKick, kSnare, kHat, kPerc, kBass, kLead, kArp, kChord, kClap, kRide, kOpen, kCrash };
 
 struct Svf {
     float ic1 = 0, ic2 = 0, lp = 0, bp = 0, hp = 0;
@@ -30,7 +31,9 @@ struct Voice {
     float ph[6] = {0, 0, 0, 0, 0, 0};
     float amp = 0, aenv = 0, penv = 0, nenv = 0, fenv = 0;
     float att = 0, acoef = 0, pcoef = 0, ncoef = 0, fcoef = 0, rcoef = 0;
-    Svf svf;
+    Svf svf, svf2;
+    bool bari = false;  // bass: which sound this note started with
+    float age = 0;      // seconds since the trigger
 };
 
 class Engine {
@@ -44,6 +47,8 @@ public:
     std::atomic<float> bpm{112.f};
     std::atomic<float> swing{50.f};    // percent, 50 = straight
     std::atomic<int> pattern{0};       // the one playing and shown
+    std::atomic<bool> chain{false};    // play A to the last pattern with steps, then start over
+    std::atomic<bool> bari{false};     // the bass track's second sound
     std::atomic<int> curStep{-1};      // last step that sounded, -1 when stopped
     // remembered UI state, saved with the song
     std::atomic<int> selTrack{kBass};
@@ -69,11 +74,15 @@ public:
     int getStep(int t, int s) const;
     void toggleStep(int t, int s, int key);  // *
     void clearTrack(int t);                  // *
-    void copyPattern(int to);                // * current pattern over another
+    void setStepIn(int p, int t, int s, int v);
+    void toggleStepIn(int p, int t, int s, int key);  // *
+    void copyPattern(int from, int to);      // *
     void setPattern(int p);
-    void loadStarter();   // * the starter beat into the current pattern
+    void loadStarter(int p);  // * the starter beat into pattern p
     void resetSounds();   // tone, decay and level back to defaults on every track
     bool patternEmpty(int p) const;
+    int chainNext(int p) const;  // the pattern after p when chained
+    static float defaultParam(int t, int p);
     void snapshot();  // undo point for an edit made of several steps
     bool undo();
     bool canUndo() const { return !undo_.empty(); }

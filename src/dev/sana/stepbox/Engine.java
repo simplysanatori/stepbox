@@ -3,7 +3,7 @@ package dev.sana.stepbox;
 /** JNI surface of libstepbox.so (native/jni.cpp). All calls come from the UI thread. */
 final class Engine {
     static { System.loadLibrary("stepbox"); }
-    static final int TRACKS = 8, STEPS = 16, PATTERNS = 4, PARAMS = 3, FX = 3, KEYS = 25;
+    static final int TRACKS = 12, STEPS = 16, PATTERNS = 8, PARAMS = 3, FX = 3, KEYS = 25;
     static final float BPM_MIN = 60f, BPM_MAX = 200f, SWING_MIN = 50f, SWING_MAX = 75f;
 
     static native void start();
@@ -16,15 +16,19 @@ final class Engine {
     static native float getSwing();
     static native int curStep();
 
-    static native void setStep(int track, int step, int value);
     static native int getStep(int track, int step);
-    static native void toggleStep(int track, int step, int key);
     static native void clearTrack(int track);
-    static native void copyPattern(int to);
+    static native void setStepIn(int pattern, int track, int step, int value);
+    static native void toggleStepIn(int pattern, int track, int step, int key);
+    static native void copyPattern(int from, int to);
+    static native void setChain(boolean on);
+    static native boolean getChain();
+    static native void setBari(boolean on);
+    static native boolean getBari();
     static native void setPattern(int p);
     static native int getPattern();
     static native boolean patternEmpty(int p);
-    static native void loadStarter();
+    static native void loadStarter(int pattern);
     static native void resetSounds();
     static native void snapshot();
     static native boolean undo();

@@ -13,8 +13,10 @@ const float kPi = 3.14159265358979f, kTwoPi = 6.28318530718f;
 const float kDefaults[kTracks][kParams] = {
     {0.50f, 0.40f, 0.90f}, {0.50f, 0.40f, 0.70f}, {0.50f, 0.20f, 0.45f}, {0.40f, 0.35f, 0.55f},
     {0.45f, 0.30f, 0.80f}, {0.55f, 0.40f, 0.50f}, {0.40f, 0.40f, 0.45f}, {0.50f, 0.50f, 0.50f},
+    {0.50f, 0.35f, 0.65f}, {0.50f, 0.45f, 0.45f}, {0.50f, 0.40f, 0.45f}, {0.50f, 0.45f, 0.50f},
 };
-const float kSend[kTracks] = {0, 0.04f, 0.03f, 0.12f, 0, 0.30f, 0.35f, 0.22f};
+const float kSend[kTracks] = {0, 0.04f, 0.03f, 0.12f, 0, 0.30f, 0.35f, 0.22f,
+                              0.10f, 0.05f, 0.03f, 0.12f};
 const float kHatRatio[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.f, 800.f};
 
 inline float midiHz(float n) { return 440.f * std::pow(2.f, (n - 69.f) / 12.f); }
@@ -76,6 +78,8 @@ void Engine::resetDefaults() {
     bpm.store(112.f);
     swing.store(50.f);
     pattern.store(0);
+    chain.store(false);
+    bari.store(false);
     selTrack.store(kBass);
 
     writeStarter(0);
@@ -98,9 +102,10 @@ void Engine::writeStarter(int p) {
     put(kChord, {0, 9, 8, 5, 12, 7});
 }
 
-void Engine::loadStarter() {
+void Engine::loadStarter(int p) {
+    if (p < 0 || p >= kPatterns) return;
     snapshot();
-    writeStarter(pattern.load());
+    writeStarter(p);
 }
 
 void Engine::resetSounds() {
@@ -162,7 +167,7 @@ void Engine::noteOff(int track) {
 }
 
 void Engine::allNotesOff() {
-    if (!push(3u << 24)) offPending_.fetch_or(0xFFu, std::memory_order_release);
+    if (!push(3u << 24)) offPending_.fetch_or((1u << kTracks) - 1u, std::memory_order_release);
 }
 
 // ---- edits, UI thread ----
@@ -179,32 +184,39 @@ void Engine::setParam(int t, int p, float v) {
     if (t >= 0 && t < kTracks && p >= 0 && p < kParams) params[t][p].store(clampf(v, 0.f, 1.f, kDefaults[t][p]));
 }
 
-void Engine::setStep(int t, int s, int v) {
-    if (t >= 0 && t < kTracks && s >= 0 && s < kSteps && v >= 0 && v <= kKeys) steps[pattern.load()][t][s].store((uint8_t)v);
+float Engine::defaultParam(int t, int p) { return kDefaults[t][p]; }
+
+void Engine::setStep(int t, int s, int v) { setStepIn(pattern.load(), t, s, v); }
+
+void Engine::setStepIn(int p, int t, int s, int v) {
+    if (p >= 0 && p < kPatterns && t >= 0 && t < kTracks && s >= 0 && s < kSteps && v >= 0 && v <= kKeys)
+        steps[p][t][s].store((uint8_t)v);
 }
 
 int Engine::getStep(int t, int s) const {
     return t >= 0 && t < kTracks && s >= 0 && s < kSteps ? steps[pattern.load()][t][s].load() : 0;
 }
 
-void Engine::toggleStep(int t, int s, int key) {
-    if (t < 0 || t >= kTracks || s < 0 || s >= kSteps || key < 0 || key >= kKeys) return;
+void Engine::toggleStep(int t, int s, int key) { toggleStepIn(pattern.load(), t, s, key); }
+
+void Engine::toggleStepIn(int p, int t, int s, int key) {
+    if (p < 0 || p >= kPatterns || t < 0 || t >= kTracks || s < 0 || s >= kSteps || key < 0 || key >= kKeys) return;
     snapshot();
-    setStep(t, s, getStep(t, s) ? 0 : key + 1);
+    setStepIn(p, t, s, steps[p][t][s].load() ? 0 : key + 1);
 }
 
 void Engine::clearTrack(int t) {
     if (t < 0 || t >= kTracks) return;
+    const int p = pattern.load();  // read once: a chain can move on at any time
     bool any = false;
-    for (int s = 0; s < kSteps; s++) any |= getStep(t, s) != 0;
+    for (int s = 0; s < kSteps; s++) any |= steps[p][t][s].load() != 0;
     if (!any) return;
     snapshot();
-    for (int s = 0; s < kSteps; s++) setStep(t, s, 0);
+    for (int s = 0; s < kSteps; s++) setStepIn(p, t, s, 0);
 }
 
-void Engine::copyPattern(int to) {
-    int from = pattern.load();
-    if (to < 0 || to >= kPatterns || to == from) return;
+void Engine::copyPattern(int from, int to) {
+    if (from < 0 || from >= kPatterns || to < 0 || to >= kPatterns || to == from) return;
     snapshot();
     for (int t = 0; t < kTracks; t++)
         for (int s = 0; s < kSteps; s++) steps[to][t][s].store(steps[from][t][s].load());
@@ -220,6 +232,12 @@ bool Engine::patternEmpty(int p) const {
         for (int s = 0; s < kSteps; s++)
             if (steps[p][t][s].load()) return false;
     return true;
+}
+
+int Engine::chainNext(int p) const {
+    int last = kPatterns - 1;
+    while (last > 0 && patternEmpty(last)) last--;
+    return p >= last ? 0 : p + 1;
 }
 
 void Engine::snapshot() {
@@ -263,6 +281,7 @@ void Engine::trigger(int t, int key, int gate) {
     v.active = true;
     v.gate = true;
     v.gateLeft = gate;
+    v.age = 0;
     switch (t) {
     case kKick:
         v.freq = 50.f * pm;
@@ -286,6 +305,36 @@ void Engine::trigger(int t, int key, int gate) {
         v.aenv = 1;
         v.acoef = coef(0.015f + dec * dec * 0.6f);
         v.svf.set(5500.f + tone * 5000.f, sr_, 0.9f);
+        v_[kOpen].acoef = std::min(v_[kOpen].acoef, coef(0.004f));  // a closed hat cuts the open one
+        break;
+    case kOpen:
+        v.freq = pm;
+        v.aenv = 1;
+        v.acoef = coef(0.06f + dec * 0.6f);
+        v.svf.set(5000.f + tone * 5000.f, sr_, 0.9f);
+        break;
+    case kClap:
+        v.ph[0] = 0;  // bursts so far
+        v.nenv = 1;
+        v.ncoef = coef(0.005f);
+        v.rcoef = coef(0.03f + dec * 0.3f);  // the last burst's tail
+        v.svf.set((700.f + tone * 1400.f) * std::sqrt(pm), sr_, 0.7f);
+        break;
+    case kRide:
+        v.freq = pm;
+        v.ph[4] = v.ph[5] = 0;
+        v.aenv = v.penv = v.nenv = 1;
+        v.acoef = coef(0.2f + dec * 0.9f);
+        v.pcoef = coef(0.10f + dec * 0.35f);  // the bell
+        v.ncoef = coef(0.006f);               // the stick
+        v.svf.set(4500.f + tone * 4000.f, sr_, 1.1f);
+        break;
+    case kCrash:
+        v.freq = pm;
+        v.aenv = v.nenv = 1;
+        v.acoef = coef(0.25f + dec * 1.1f);
+        v.ncoef = coef(0.07f);
+        v.svf.set(2200.f + tone * 4500.f, sr_, 1.1f);
         break;
     case kPerc:
         v.freq = 262.f * pm;
@@ -301,6 +350,14 @@ void Engine::trigger(int t, int key, int gate) {
         v.fcoef = coef(0.11f);
         v.att = 1.f - coef(0.002f);
         v.rcoef = coef(0.015f + dec * 0.5f);
+        v.bari = bari.load();
+        if (v.bari) {
+            v.nenv = 1;
+            v.ncoef = coef(0.05f);  // breath at the start of the note
+            v.fcoef = coef(0.18f);
+            v.att = 1.f - coef(0.012f);
+            v.rcoef = coef(0.03f + dec * 0.35f);
+        }
         break;
     case kLead:
         v.freq = midiHz(60.f + key);
@@ -348,7 +405,7 @@ float Engine::swingDelay(int s, float sps) const {
 // len: samples until the next step sounds, which swing makes uneven.
 void Engine::seqTrigger(int t, int key, int len, int s, float sps) {
     switch (t) {
-    case kBass: trigger(t, key, std::max(1, (int)(len * 0.55f))); break;
+    case kBass: trigger(t, key, std::max(1, (int)(len * (bari.load() ? 0.8f : 0.55f)))); break;
     case kLead: trigger(t, key, std::max(1, (int)(len * 0.8f))); break;
     case kChord: {
         int n = 1, p = pattern.load(std::memory_order_relaxed);  // hold until the next chord on this track
@@ -398,7 +455,9 @@ void Engine::recordAt(int t, int key, float sps) {
     const float untilNext = fired_ ? (sps - stepPhase_) + swingDelay(next, sps) : swingDelay(step_, sps) - stepPhase_;
     const bool back = lastFired_ >= 0 && sinceFire_ <= untilNext;
     const int s = back ? lastFired_ : next;
-    steps[pattern.load(std::memory_order_relaxed)][t][s].store((uint8_t)(key + 1));
+    int p = pattern.load(std::memory_order_relaxed);
+    if (!back && s == 0 && lastFired_ >= 0 && chain.load()) p = chainNext(p);  // early for the next bar
+    steps[p][t][s].store((uint8_t)(key + 1));
     if (!back) skip_[t] = s;
 }
 
@@ -417,6 +476,7 @@ float Engine::voice(int t) {
     Voice& v = v_[t];
     const float inv = 1.f / sr_, tone = tone_[t];
     float o = 0;
+    v.age += inv;
     switch (t) {
     case kKick:
         v.ph[0] += (v.freq + v.pamt * v.penv) * inv;
@@ -436,7 +496,8 @@ float Engine::voice(int t) {
         v.nenv *= v.ncoef;
         if (v.aenv < 1e-4f && v.nenv < 1e-4f) v.active = false;
         break;
-    case kHat: {
+    case kHat:
+    case kOpen: {
         float s = 0;
         for (int i = 0; i < 6; i++) {
             v.ph[i] += kHatRatio[i] * v.freq * 1.9f * inv;
@@ -446,6 +507,53 @@ float Engine::voice(int t) {
         v.svf.tick(s * (0.7f / 6.f) + noise() * 0.5f);
         o = v.svf.hp * v.aenv * 0.8f;
         v.aenv *= v.acoef;
+        if (v.aenv < 1e-4f) v.active = false;
+        break;
+    }
+    case kClap: {  // three quick bursts, then the tail
+        if (v.ph[0] < 3.f && v.age >= 0.011f * (v.ph[0] + 1.f)) {
+            v.ph[0] += 1.f;
+            v.nenv = 1;
+            if (v.ph[0] >= 3.f) v.ncoef = v.rcoef;
+        }
+        float n = noise();
+        v.svf.tick(n);
+        o = (v.svf.bp * 1.5f + n * 0.08f) * v.nenv;
+        v.nenv *= v.ncoef;
+        if (v.nenv < 1e-4f && v.ph[0] >= 3.f) v.active = false;
+        break;
+    }
+    case kRide: {
+        float s = 0;
+        for (int i = 0; i < 4; i++) {
+            v.ph[i] += kHatRatio[i + 2] * v.freq * 2.7f * inv;
+            wrap(v.ph[i]);
+            s += v.ph[i] < 0.5f ? 1.f : -1.f;
+        }
+        v.ph[4] += 1130.f * v.freq * inv;
+        wrap(v.ph[4]);
+        v.ph[5] += 2790.f * v.freq * inv;
+        wrap(v.ph[5]);
+        float bell = std::sin(kTwoPi * v.ph[4] + 1.6f * v.penv * std::sin(kTwoPi * v.ph[5]));
+        v.svf.tick(s * 0.14f + noise() * (0.14f + 0.5f * v.nenv));
+        o = v.svf.hp * v.aenv * 0.75f + bell * v.penv * (0.30f - 0.16f * tone);
+        v.aenv *= v.acoef;
+        v.penv *= v.pcoef;
+        v.nenv *= v.ncoef;
+        if (v.aenv < 1e-4f && v.penv < 1e-4f) v.active = false;
+        break;
+    }
+    case kCrash: {
+        float s = 0;
+        for (int i = 0; i < 6; i++) {
+            v.ph[i] += kHatRatio[i] * v.freq * (1.63f + 0.21f * i) * inv;
+            wrap(v.ph[i]);
+            s += v.ph[i] < 0.5f ? 1.f : -1.f;
+        }
+        v.svf.tick(s * 0.07f + noise() * 0.6f);
+        o = v.svf.hp * v.aenv * (0.7f + 0.5f * v.nenv);
+        v.aenv *= v.acoef;
+        v.nenv *= v.ncoef;
         if (v.aenv < 1e-4f) v.active = false;
         break;
     }
@@ -464,6 +572,29 @@ float Engine::voice(int t) {
     }
     case kBass: {
         gateEnv(v);
+        if (v.bari) {
+            // A reed into a resonant body: the pitch scoops up into the note, vibrato comes in
+            // late, and a fast wobble on the level gives the growl.
+            float vib = std::min(1.f, std::max(0.f, v.age - 0.25f) * 3.f);
+            float bend = 1.f - 0.045f * std::exp(-v.age * 28.f) + 0.006f * vib * std::sin(kTwoPi * lfo_);
+            float dt = v.freq * bend * inv;
+            float s = saw(v.ph[0], dt);
+            v.ph[1] += dt;
+            wrap(v.ph[1]);
+            s = s * 0.7f - (v.ph[1] < 0.22f ? 0.55f : -0.155f);  // narrow pulse: the reed closing
+            v.ph[2] += 31.f * inv;
+            wrap(v.ph[2]);
+            s *= 1.f + (0.10f + 0.30f * tone) * std::sin(kTwoPi * v.ph[2]);
+            s = std::tanh(s * (1.2f + 1.6f * tone) + 0.15f) - 0.149f;
+            s += noise() * (0.03f + 0.35f * v.nenv);
+            v.nenv *= v.ncoef;
+            v.svf.set(700.f + tone * 2600.f + v.fenv * 900.f, sr_, 0.8f);
+            v.svf.tick(s);
+            v.svf2.set(560.f + 200.f * tone, sr_, 0.5f);  // body
+            v.svf2.tick(s);
+            o = std::tanh(v.svf.lp * 0.7f + v.svf2.bp * 1.2f) * v.amp;
+            break;
+        }
         float dt = v.freq * inv;
         float s = saw(v.ph[0], dt);
         v.ph[1] += dt * 0.5f;
@@ -514,6 +645,7 @@ void Engine::render(float* out, int frames) {
         stepPhase_ = sps;
         sinceFire_ = 0;
         lastFired_ = -1;
+        if (chain.load()) pattern.store(0);  // a chain starts from A
         lastPat_ = pattern.load();
         arpIdx_ = 0;
         for (int t = 0; t < kTracks; t++) skip_[t] = -1;
@@ -571,6 +703,10 @@ void Engine::render(float* out, int frames) {
                 if (stepPhase_ >= sps) stepPhase_ = 0;
                 step_ = (step_ + 1) % kSteps;
                 fired_ = false;
+                if (step_ == 0 && lastFired_ >= 0 && chain.load(std::memory_order_relaxed)) {
+                    int p = pattern.load();
+                    pattern.compare_exchange_strong(p, chainNext(p));  // a tap on a letter wins
+                }
             }
             if (!fired_ && stepPhase_ >= swingDelay(step_, sps)) {
                 fire(step_, sps);

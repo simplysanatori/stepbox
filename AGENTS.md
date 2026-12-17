@@ -5,7 +5,7 @@ This holds the technical detail kept out of the README: layout of the code, how 
 ## Code
 
 - `native/engine.h`, `native/engine.cpp`: the synth, sequencer and effects. Portable C++17, no Android headers.
-- `native/state.cpp`: the song as text for saving. Reads the 0.01 format (`stepbox 2`, line based) and the 0.1 format (one comma list, one pattern).
+- `native/state.cpp`: the song as text for saving. Reads the current format (`stepbox 2`, line based, since 0.01) and the 0.1 format (one comma list, one pattern).
 - `native/jni.cpp`: AAudio output stream and the JNI functions for `Engine.java`.
 - `native/recorder.h`, `native/recorder.cpp`: audio capture for Make a recording. Portable.
 - `native/export.h`, `native/export.cpp`: turns a captured WAV into the M4A or WAV in Music/Stepbox. Android only (NDK media).
@@ -57,7 +57,17 @@ An APK signed with a different key can't install over the released one.
 - Steps sound at `step * stepLength`, odd steps later by `(swing - 50) / 50` of a step.
 - Gate lengths and the arp's second note use the real time to the next step, which swing makes uneven.
 - Pattern switches are read at each step. Notes held over from the old pattern are released at the switch.
-- Live REC is quantised on the audio thread: the note goes to whichever step sounds closest. If that step is still to come, its trigger is skipped once for that track.
+- Chain: the audio thread moves to `chainNext()` when step 1 comes round. It uses `compare_exchange`, so a letter tapped at the same moment wins. PLAY with chain on starts from A.
+- With chain on, the UI passes the pattern an edit started on (`setStepIn`, `toggleStepIn`, `copyPattern(from, to)`), since the current one can change under a finger.
+- Live REC is quantised on the audio thread: the note goes to whichever step sounds closest. If that step is still to come, its trigger is skipped once for that track. With chain on, a note just before the bar line goes to step 1 of the next pattern.
+
+## Tracks and the pattern strip
+
+- The engine and saved songs keep tracks in this order: kick, snare, hat, perc, bass, lead, arp, chord, clap, ride, open, crash. Add new ones at the end. `PadView.ORDER` sets where they sit on screen.
+- A closed hat shortens the open hat's decay to 4 ms.
+- BARI is a second voice on the bass track. Each note keeps the sound it started with.
+- The strip shows four of the eight letters. A letter is chosen when the finger lifts, so a swipe doesn't switch pattern. A fifth of a letter is enough to flip. The strip is in the gesture exclusion rects, to keep the back swipe off it.
+- When the pattern changes by itself (chain, opening a song) the strip moves to its half, unless a finger is on it or COPY is waiting.
 
 ## Colours
 
@@ -114,6 +124,8 @@ Each track's text colours were picked for at least 4.5:1 contrast: names on the 
 ## Saved state
 
 `SharedPreferences` file `Main.xml` (named after the activity: don't rename `Main` or the package), key `state2`. Settings are booleans `keepScreenOn` (default on) and `haptics` (default off) in the same file. On first start 0.01 reads `state1` from 0.1 if `state2` is missing, and removes it on the next save. Bad numbers fall back to defaults and out-of-range values are clamped.
+
+0.02 added tracks 9 to 12, patterns E to H, `chain` and `bari` without a new format number. A 0.01 song loads with those parts empty, and 0.01 ignores them in a 0.02 song. `digest()` mixes the 0.01 parts first, then only what differs from the defaults, so a song saved in 0.01 still counts as saved.
 
 ## Release files
 

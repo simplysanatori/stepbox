@@ -144,7 +144,7 @@ final class Songs {
 
     private String saveText() {
         String n = currentName();
-        if (n == null) return unsaved() ? "This song isn't saved yet" : "Saves patterns A to D, tempo, swing and sounds";
+        if (n == null) return unsaved() ? "This song isn't saved yet" : "Saves patterns A to H, tempo, swing and sounds";
         return unsaved() ? "“" + n + "” has unsaved changes" : "“" + n + "” is saved";
     }
 

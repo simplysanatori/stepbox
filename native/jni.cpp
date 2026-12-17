@@ -133,15 +133,19 @@ JNI(void, setSwing)(JNIEnv*, jclass, jfloat s) { g_eng.setSwing(s); }
 JNI(jfloat, getSwing)(JNIEnv*, jclass) { return g_eng.swing.load(); }
 JNI(jint, curStep)(JNIEnv*, jclass) { return g_eng.curStep.load(); }
 
-JNI(void, setStep)(JNIEnv*, jclass, jint t, jint s, jint v) { g_eng.setStep(t, s, v); }
 JNI(jint, getStep)(JNIEnv*, jclass, jint t, jint s) { return g_eng.getStep(t, s); }
-JNI(void, toggleStep)(JNIEnv*, jclass, jint t, jint s, jint key) { g_eng.toggleStep(t, s, key); }
 JNI(void, clearTrack)(JNIEnv*, jclass, jint t) { g_eng.clearTrack(t); }
-JNI(void, copyPattern)(JNIEnv*, jclass, jint to) { g_eng.copyPattern(to); }
+JNI(void, setStepIn)(JNIEnv*, jclass, jint p, jint t, jint s, jint v) { g_eng.setStepIn(p, t, s, v); }
+JNI(void, toggleStepIn)(JNIEnv*, jclass, jint p, jint t, jint s, jint key) { g_eng.toggleStepIn(p, t, s, key); }
+JNI(void, copyPattern)(JNIEnv*, jclass, jint from, jint to) { g_eng.copyPattern(from, to); }
+JNI(void, setChain)(JNIEnv*, jclass, jboolean on) { g_eng.chain.store(on); }
+JNI(jboolean, getChain)(JNIEnv*, jclass) { return g_eng.chain.load(); }
+JNI(void, setBari)(JNIEnv*, jclass, jboolean on) { g_eng.bari.store(on); }
+JNI(jboolean, getBari)(JNIEnv*, jclass) { return g_eng.bari.load(); }
 JNI(void, setPattern)(JNIEnv*, jclass, jint p) { g_eng.setPattern(p); }
 JNI(jint, getPattern)(JNIEnv*, jclass) { return g_eng.pattern.load(); }
 JNI(jboolean, patternEmpty)(JNIEnv*, jclass, jint p) { return g_eng.patternEmpty(p); }
-JNI(void, loadStarter)(JNIEnv*, jclass) { g_eng.loadStarter(); }
+JNI(void, loadStarter)(JNIEnv*, jclass, jint p) { g_eng.loadStarter(p); }
 JNI(void, resetSounds)(JNIEnv*, jclass) { g_eng.resetSounds(); }
 JNI(void, snapshot)(JNIEnv*, jclass) { g_eng.snapshot(); }
 JNI(jboolean, undo)(JNIEnv*, jclass) { return g_eng.undo(); }
@@ -307,10 +311,11 @@ JNI(jstring, debugState)(JNIEnv* env, jclass) {
         gen = (unsigned)g_gen;
         open = g_stream != nullptr;
     }
-    char b[200];
-    std::snprintf(b, sizeof b, "streams=%u open=%d playing=%d step=%d pattern=%d held=%d fx=%d%d%d rec=%d recFrames=%lld",
+    char b[240];
+    std::snprintf(b, sizeof b, "streams=%u open=%d playing=%d step=%d pattern=%d held=%d fx=%d%d%d rec=%d recFrames=%lld chain=%d bari=%d",
                   gen, open, (int)g_eng.playing.load(), g_eng.curStep.load(), g_eng.pattern.load(), g_eng.heldVoices(),
                   (int)g_eng.fx[0].load(), (int)g_eng.fx[1].load(), (int)g_eng.fx[2].load(),
-                  g_rec.busy() ? (int)g_rec.state() : 0, (long long)g_rec.captured());
+                  g_rec.busy() ? (int)g_rec.state() : 0, (long long)g_rec.captured(),
+                  (int)g_eng.chain.load(), (int)g_eng.bari.load());
     return env->NewStringUTF(b);
 }

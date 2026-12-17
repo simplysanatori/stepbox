@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
         case 1: e.noteOff(t); break;
         case 2: e.toggleStep(t, rnd(sb::kSteps), rnd(sb::kKeys)); break;
         case 3: e.setPattern(rnd(sb::kPatterns)); break;
-        case 4: e.copyPattern(rnd(sb::kPatterns)); break;
+        case 4: e.copyPattern(rnd(sb::kPatterns), rnd(sb::kPatterns)); e.chain.store(rnd(2)); e.bari.store(rnd(2)); break;
         case 5: e.undo(); break;
         case 6: e.setParam(t, rnd(sb::kParams), rnd(100) / 99.f); break;
         case 7: e.setSwing(50.f + rnd(26)); e.setBpm(60.f + rnd(141)); break;

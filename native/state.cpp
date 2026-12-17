@@ -2,6 +2,8 @@
 // Version 2 (0.01) is line based. Version 1 (0.1) was one comma list with a
 // single pattern; it loads into pattern A. Bad numbers fall back to defaults,
 // out of range values are clamped, so one damaged field doesn't lose the song.
+// 0.02 added tracks, patterns, chain and bari to version 2: 0.01 songs load with
+// the new parts empty, and 0.01 ignores what it doesn't know.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +19,7 @@ const char kDigits[] = "0123456789abcdefghijklmno";  // key 0..24
 
 struct Song {
     float bpm = 112.f, swing = 50.f;
+    bool chain = false, bari = false;
     int pattern = 0, track = kBass;
     bool mute[kTracks] = {};
     int key[kTracks];
@@ -42,7 +45,8 @@ int split(char* s, const char* seps, char** out, int max) {
 }
 
 bool loadV1(std::string text, Song& g) {
-    constexpr int kFields = 1 + kTracks * (1 + kParams + kSteps);
+    constexpr int kOld = 8;  // tracks in 0.1
+    constexpr int kFields = 1 + kOld * (1 + kParams + kSteps);
     if (std::count(text.begin(), text.end(), ',') != kFields - 1) return false;
     char* f[kFields];
     // strtok would merge empty fields, so check the count again
@@ -50,7 +54,7 @@ bool loadV1(std::string text, Song& g) {
     int k = 0;
     float v;
     if (num(f[k++], v)) g.bpm = v;
-    for (int t = 0; t < kTracks; t++) {
+    for (int t = 0; t < kOld; t++) {
         g.mute[t] = std::strcmp(f[k++], "1") == 0;
         for (int p = 0; p < kParams; p++)
             if (num(f[k++], v)) g.param[t][p] = v;
@@ -76,6 +80,10 @@ bool loadV2(std::string text, Song& g) {
             if (num(w[1], v)) g.bpm = v;
         } else if (!std::strcmp(name, "swing")) {
             if (num(w[1], v)) g.swing = v;
+        } else if (!std::strcmp(name, "chain")) {
+            g.chain = std::strcmp(w[1], "1") == 0;
+        } else if (!std::strcmp(name, "bari")) {
+            g.bari = std::strcmp(w[1], "1") == 0;
         } else if (!std::strcmp(name, "pattern")) {
             if (num(w[1], v) && v >= 0 && v < kPatterns) g.pattern = (int)v;
         } else if (!std::strcmp(name, "track")) {
@@ -105,9 +113,9 @@ bool loadV2(std::string text, Song& g) {
 
 std::string Engine::saveState() const {
     std::string o = "stepbox 2\n";
-    char b[64];
-    std::snprintf(b, sizeof b, "bpm %.2f\nswing %.2f\npattern %d\ntrack %d\n", bpm.load(), swing.load(), pattern.load(),
-                  selTrack.load());
+    char b[96];
+    std::snprintf(b, sizeof b, "bpm %.2f\nswing %.2f\npattern %d\ntrack %d\nchain %d\nbari %d\n", bpm.load(), swing.load(),
+                  pattern.load(), selTrack.load(), (int)chain.load(), (int)bari.load());
     o += b;
     o += "mute";
     for (int t = 0; t < kTracks; t++) o += mute[t].load() ? " 1" : " 0";
@@ -141,13 +149,15 @@ bool Engine::loadState(const std::string& text) {
     Song g;
     for (int t = 0; t < kTracks; t++) {
         g.key[t] = 12;
-        for (int p = 0; p < kParams; p++) g.param[t][p] = params[t][p].load();
+        for (int p = 0; p < kParams; p++) g.param[t][p] = defaultParam(t, p)  /* not the song on screen's */;
     }
     if (text.empty() || !(text.compare(0, 8, "stepbox ") == 0 ? loadV2(text, g) : loadV1(text, g))) return false;
 
     setBpm(g.bpm);
     setSwing(g.swing);
     pattern.store(g.pattern);
+    chain.store(g.chain);
+    bari.store(g.bari);
     selTrack.store(g.track);
     for (int t = 0; t < kTracks; t++) {
         mute[t].store(g.mute[t]);
@@ -171,13 +181,31 @@ uint64_t Engine::digest() const {
     };
     mix((uint64_t)std::lround(bpm.load() * 100));
     mix((uint64_t)std::lround(swing.load() * 100));
-    for (int t = 0; t < kTracks; t++) {
+    // The 0.01 tracks and patterns first, then only what differs from empty, so a
+    // song saved in 0.01 still counts as saved after the update.
+    constexpr int kOldTracks = 8, kOldPatterns = 4;
+    for (int t = 0; t < kOldTracks; t++) {
         mix(mute[t].load());
         for (int p = 0; p < kParams; p++) mix((uint64_t)std::lround(params[t][p].load() * 10000));
     }
+    for (int p = 0; p < kOldPatterns; p++)
+        for (int t = 0; t < kOldTracks; t++)
+            for (int s = 0; s < kSteps; s++) mix(steps[p][t][s].load());
+    auto extra = [&](uint64_t id, uint64_t v) { mix(id << 32 | v); };
+    if (chain.load()) extra(1, 1);
+    if (bari.load()) extra(2, 1);
+    for (int t = kOldTracks; t < kTracks; t++) {
+        if (mute[t].load()) extra(100 + t, 1);
+        for (int p = 0; p < kParams; p++) {
+            long v = std::lround(params[t][p].load() * 10000);
+            if (v != std::lround(defaultParam(t, p) * 10000)) extra(200 + t * kParams + p, (uint64_t)v);
+        }
+    }
     for (int p = 0; p < kPatterns; p++)
         for (int t = 0; t < kTracks; t++)
-            for (int s = 0; s < kSteps; s++) mix(steps[p][t][s].load());
+            for (int s = 0; s < kSteps; s++)
+                if (int v = p < kOldPatterns && t < kOldTracks ? 0 : steps[p][t][s].load())
+                    extra(1000 + (p * kTracks + t) * kSteps + s, (uint64_t)v);
     return h;
 }
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.sana.stepbox" android:versionCode="3" android:versionName="0.01">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.sana.stepbox" android:versionCode="4" android:versionName="0.02">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
     <!-- the updater: GitHub's latest release, and Android's installer -->
     <uses-permission android:name="android.permission.INTERNET"/>
